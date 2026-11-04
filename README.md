@@ -3,7 +3,7 @@
 Автономная утилита для исправления ошибки **«PCB data is incorrect or corrupted»** в интерактивном HTML BOM, который экспортирует DipTrace.
 
 **Открыть онлайн:** https://wadi-li.github.io/diptrace-html-bom-repair/
-**Скачать для работы без интернета:** [index.html](https://github.com/wadi-li/diptrace-html-bom-repair/releases/latest) — один файл, открывается в любом современном браузере.
+**Скачать для работы без интернета:** [index.html](https://github.com/wadi-li/diptrace-html-bom-repair/raw/main/index.html) — один файл, открывается в любом современном браузере (Chrome, Edge, Firefox). Можно также сохранить онлайн-страницу через Ctrl+S.
 
 Файлы обрабатываются только в браузере и никуда не отправляются.
 
