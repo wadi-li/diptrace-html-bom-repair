@@ -18,7 +18,7 @@ addEventListener('dragleave',e=>{if(!hasFiles(e))return;dd=Math.max(0,dd-1);if(!
 addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dd=0;$('overlay').classList.remove('over');addFiles([...e.dataTransfer.files].filter(f=>/\.html?$/i.test(f.name)))});
 function log(j,msg,cls){const t=new Date().toLocaleTimeString('ru-RU');j.log.push({t,msg,cls});if(j===cur)renderLog()}
 function addFiles(fs){if(!fs.length)return;for(const f of fs){const j={file:f,name:f.name,status:'в очереди',st:'',log:[],fixes:[],strings:[],blocks:[]};jobs.push(j)}renderFiles();if(!cur)select(jobs[jobs.length-fs.length]);queue()}
-async function queue(){if(busy)return;busy=true;try{for(const j of jobs){if(j.state)continue;j.state='analyzing';await analyze(j);if($('auto').checked&&j.needsFix){await repair(j);if(j.out)autoDownload(j)}renderFiles()}}finally{busy=false}}
+async function queue(){if(busy)return;busy=true;try{for(const j of jobs){if(j.state)continue;j.state='analyzing';await analyze(j);if($('auto').checked&&j.needsFix){await repair(j);if(j.out)autoDownload(j)}renderFiles()}}finally{busy=false;renderAll()}}
 function renderFiles(){$('files').tBodies[0].innerHTML=jobs.map((j,i)=>'<tr data-i="'+i+'" class="'+(j===cur?'sel':'')+'"><td>'+esc(j.name)+'<br><span class="small">'+fmt(j.file.size)+' байт'+(j.encLabel?' · '+esc(j.encLabel):'')+'</span></td><td class="'+j.st+'">'+esc(j.status)+'</td></tr>').join('')||'<tr><td colspan="2" class="small">Файлы не выбраны.</td></tr>';
  [...$('files').tBodies[0].rows].forEach(r=>r.onclick=()=>select(jobs[+r.dataset.i]))}
 function select(j){cur=j;page=0;renderFiles();renderAll()}
@@ -93,7 +93,7 @@ function csvBlob(j){const h=['№','Блок','Где','RefDes','Поле','Ти
  return new Blob(['\uFEFF'+[h,...rows].map(r=>r.map(cq).join(';')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'})}
 function logText(j){return j.log.map(l=>'['+l.t+'] '+l.msg).join('\n')}
 /* rendering */
-function renderAll(){const j=cur;const has=j&&j.out;
+function renderAll(){renderFiles();const j=cur;const has=j&&j.out;
  $('run').disabled=!(j&&j.needsFix)||busy;$('run').textContent=j&&j.out?'Исправить заново':'Исправить';$('save').disabled=$('csv').disabled=!has;$('json').disabled=!(j&&(j.repairedText||j.blocks.some(b=>b.obj)));$('copy').disabled=!j;
  if(!j){$('summary').textContent='Выберите файл.';return}
  const b=j.blocks;let s='<strong>'+esc(j.name)+'</strong> — <span class="'+j.st+'">'+esc(j.status)+'</span>';
@@ -106,13 +106,13 @@ function filtered(){const j=cur;if(!j)return[];const q=$('flt').value.trim().toL
  return j.fixes.filter(f=>(!t||f.type===t)&&(!w||f.where===w)&&(!q||[f.refdes,f.key,f.val,f.raw,f.blk].join(' ').toLowerCase().includes(q)))}
 function hl(s,q){s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(esc(q).toLowerCase());return i<0?s:s.slice(0,i)+'<mark>'+s.slice(i,i+esc(q).length)+'</mark>'+s.slice(i+esc(q).length)}
 function renderFixes(){const L=filtered(),ps=+$('pageSize').value,pages=Math.max(1,Math.ceil(L.length/ps));page=Math.min(page,pages-1);const q=$('flt').value.trim();
- $('fixBody').innerHTML=L.slice(page*ps,page*ps+ps).map(f=>'<tr><td>'+f.n+'</td><td>'+f.where+'</td><td>'+hl(f.refdes||'—',q)+'</td><td>'+hl(f.key||'—',q)+'</td><td>'+esc(C.TYPES[f.type])+'</td><td class="mono nw">'+fmt(f.pos)+'</td><td class="mono">…'+esc(f.ctx)+'<mark>'+esc(f.from)+'</mark>'+esc(f.ctxA)+'…</td><td class="mono">'+hl(f.val,q)+'</td></tr>').join('')||'<tr><td colspan="8" class="small">'+(cur&&cur.fixes.length?'Нет совпадений с фильтром.':'Замен нет.')+'</td></tr>';
- $('pinfo').textContent=L.length?('стр. '+(page+1)+' из '+pages+' · показано '+Math.min(ps,L.length-page*ps)+' из '+L.length):'';$('prev').disabled=page<=0;$('next').disabled=page>=pages-1}
+ $('fixBody').innerHTML=L.slice(page*ps,page*ps+ps).map(f=>'<tr><td>'+f.n+'</td><td>'+f.where+'</td><td>'+hl(f.refdes||'—',q)+'</td><td>'+hl(f.key||'—',q)+'</td><td>'+esc(C.TYPES[f.type])+'</td><td class="mono nw">'+fmt(f.pos)+'</td><td class="mono long" title="'+esc(f.ctx+f.from+f.ctxA)+'"><div class="cl">…'+esc(f.ctx)+'<mark>'+esc(f.from)+'</mark>'+esc(f.ctxA)+'…</div></td><td class="mono long" title="'+esc(f.val)+'"><div class="cl">'+hl(f.val,q)+'</div></td></tr>').join('')||'<tr><td colspan="8" class="small">'+(cur&&cur.fixes.length?'Нет совпадений с фильтром.':'Замен нет.')+'</td></tr>';
+ FIT.fixTable&&FIT.fixTable.apply();$('pinfo').textContent=L.length?('стр. '+(page+1)+' из '+pages+' · показано '+Math.min(ps,L.length-page*ps)+' из '+L.length):'';$('prev').disabled=page<=0;$('next').disabled=page>=pages-1}
 function renderComps(){const j=cur;const g=new Map();if(j)for(const s of j.strings){const k=s.key+'\u0000'+s.val;const e=g.get(k)||{key:s.key,val:s.val,n:0,refs:new Set()};e.n++;if(s.refdes)e.refs.add(s.refdes+(s.where==='схема'?' (сх.)':''));g.set(k,e)}
  $('nComp').textContent=g.size?'('+g.size+')':'';
- $('compBody').innerHTML=[...g.values()].sort((a,b)=>b.n-a.n).map(e=>'<tr><td class="mono">'+esc(e.val)+'</td><td>'+esc(e.key||'—')+'</td><td>'+e.n+'</td><td>'+[...e.refs].map(r=>'<span class="chip">'+esc(r)+'</span>').join('')+'</td></tr>').join('')||'<tr><td colspan="4" class="small">Нет данных.</td></tr>'}
+ $('compBody').innerHTML=[...g.values()].sort((a,b)=>b.n-a.n).map(e=>'<tr><td class="mono long" title="'+esc(e.val)+'"><div class="cl">'+esc(e.val)+'</div></td><td>'+esc(e.key||'—')+'</td><td>'+e.n+'</td><td>'+'<div class="cl">'+[...e.refs].map(r=>'<span class="chip">'+esc(r)+'</span>').join('')+'</div></td></tr>').join('')||'<tr><td colspan="4" class="small">Нет данных.</td></tr>';FIT.compTable&&FIT.compTable.apply()}
 function renderLog(){$('log').innerHTML=cur?cur.log.map(l=>'<span class="small">['+l.t+']</span> <span class="'+(l.cls||'')+'">'+esc(l.msg)+'</span>').join('\n'):'';const el=$('log');el.scrollTop=el.scrollHeight}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));for(const t of['fixes','comps','log'])$('tab-'+t).hidden=t!==b.dataset.tab});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));for(const t of['fixes','comps','log'])$('tab-'+t).hidden=t!==b.dataset.tab;for(const k in FIT)FIT[k].apply()});
 let ft;$('flt').oninput=()=>{clearTimeout(ft);ft=setTimeout(()=>{page=0;renderFixes()},150)};$('fType').onchange=$('fWhere').onchange=$('pageSize').onchange=()=>{page=0;renderFixes()};
 $('prev').onclick=()=>{page--;renderFixes()};$('next').onclick=()=>{page++;renderFixes()};
 $('run').onclick=async()=>{if(!cur||busy)return;busy=true;try{await repair(cur);if(cur.out&&$('auto').checked)autoDownload(cur)}finally{busy=false;renderAll()}};
@@ -121,5 +121,31 @@ $('csv').onclick=()=>cur&&download(csvBlob(cur),base(cur)+'-repair-log.csv');
 $('json').onclick=()=>{if(!cur)return;const t=cur.repairedText||(cur.blocks.find(b=>b.obj)||{}).text;if(t)download(new Blob([JSON.stringify(JSON.parse(t),null,1)],{type:'application/json;charset=utf-8'}),base(cur)+'-pcbdata.json')};
 $('copy').onclick=async()=>{if(!cur)return;const t=logText(cur)+(cur.fixes.length?'\n\n'+cur.fixes.map(f=>'#'+f.n+'\t'+f.where+'\t'+(f.refdes||'')+'\t'+(f.key||'')+'\t'+C.TYPES[f.type]+'\t'+f.pos+'\t'+f.from+' → '+f.to+'\t'+f.val).join('\n'):'');
  try{await navigator.clipboard.writeText(t);$('copy').textContent='Скопировано'}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();$('copy').textContent='Скопировано'}setTimeout(()=>$('copy').textContent='Копировать журнал',1500)};
+/* ===== колонки: подбор ширины по содержимому + ручное изменение ===== */
+var FIT={};
+function makeFit(id){const T=$(id),key='bomRepair_cols_'+id;let user=[];try{user=JSON.parse(store(key)||'[]')||[]}catch(e){user=[]}
+ const ths=[...T.tHead.rows[0].cells];const cg=document.createElement('colgroup');ths.forEach(()=>cg.appendChild(document.createElement('col')));T.insertBefore(cg,T.firstChild);
+ const save=()=>store(key,JSON.stringify(user));
+ function apply(){if(T.offsetParent===null)return; /* скрытая вкладка: пересчёт при показе */
+  const cols=[...cg.children];T.classList.remove('fixed');T.style.width='';cols.forEach(c=>c.style.width='');
+  T.classList.toggle('wrap',$('wrapLong').checked);
+  if(!user.some(w=>w>0))return; /* автоподбор браузером по содержимому */
+  const auto=ths.map(th=>th.getBoundingClientRect().width);let sum=0;
+  cols.forEach((c,i)=>{const w=user[i]>0?user[i]:Math.ceil(auto[i]);c.style.width=w+'px';sum+=w});
+  T.classList.add('fixed');T.style.width=sum+'px'}
+ ths.forEach((th,i)=>{const h=document.createElement('span');h.className='rz';h.title='Перетащите для изменения ширины; двойной клик — по содержимому';th.appendChild(h);
+  h.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();if(user.length!==ths.length)user=ths.map(()=>0);
+   const x0=e.clientX,w0=th.getBoundingClientRect().width;h.classList.add('on');document.body.classList.add('resizing');
+   const mv=ev=>{user[i]=Math.max(36,Math.round(w0+ev.clientX-x0));apply()};
+   const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);h.classList.remove('on');document.body.classList.remove('resizing');save()};
+   document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up)});
+  h.addEventListener('dblclick',e=>{e.stopPropagation();user[i]=0;save();apply()});
+  h.addEventListener('click',e=>e.stopPropagation())});
+ return {apply,reset(){user=[];save();apply()}}}
+FIT.fixTable=makeFit('fixTable');FIT.compTable=makeFit('compTable');
+{const v=store('bomRepair_wrapLong');if(v!==null)$('wrapLong').checked=v==='1'}
+$('wrapLong').onchange=()=>{store('bomRepair_wrapLong',$('wrapLong').checked?'1':'0');for(const k in FIT)FIT[k].apply()};
+$('resetCols').onclick=()=>{for(const k in FIT)FIT[k].reset()};
+let rzT;addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>{for(const k in FIT)FIT[k].apply()},120)});
 renderAll();
 </script></body></html>

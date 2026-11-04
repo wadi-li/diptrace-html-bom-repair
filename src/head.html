@@ -17,21 +17,21 @@ button{cursor:pointer}button.primary{background:var(--acc);border-color:var(--ac
 body.dark #overlay{background:rgba(22,27,34,.93)}#overlay.over{display:flex}
 .status{background:var(--code);border-radius:8px;padding:10px 12px;white-space:pre-wrap;font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opts label{display:block;margin:3px 0;cursor:pointer}
-.grid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:14px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.grid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:14px}@media(max-width:900px){.grid{grid-template-columns:1fr}}.grid>*{min-width:0}.scroll{max-width:100%}
 .scroll{max-height:60vh;overflow:auto;border:1px solid var(--bd);border-radius:8px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--bd);padding:5px 8px;text-align:left;vertical-align:top}
 th{position:sticky;top:0;background:var(--panel);color:var(--mut);font-weight:600;z-index:1}
 tr.sel td{background:var(--code)}#files tr{cursor:pointer}
 code,.mono{font-family:Consolas,"Courier New",monospace;font-size:12.5px;word-break:break-all}mark{background:var(--hl);color:inherit;padding:0 1px;border-radius:2px}
 .ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}.small{font-size:13px;color:var(--mut)}
-progress{width:100%;height:10px}#log{max-height:32vh;overflow:auto;font-family:Consolas,"Courier New",monospace;font-size:12.5px;white-space:pre-wrap}
+progress{width:100%;height:10px}table.fit{width:max-content;min-width:100%}table.fit th,table.fit td{white-space:nowrap}table.fit .mono{word-break:normal}table.fit .cl{white-space:nowrap}table.fit.wrap .cl{white-space:pre-wrap;word-break:break-all;min-width:18ch;max-width:64ch}table.fit.fixed{table-layout:fixed;min-width:0}table.fit.fixed td{overflow:hidden}table.fit.fixed .cl{max-width:none;overflow:hidden;text-overflow:ellipsis}table.fit.fixed.wrap .cl{white-space:pre-wrap}#compTable td:last-child .cl{white-space:normal;min-width:24ch;max-width:80ch}th .rz{position:absolute;top:0;right:-3px;bottom:0;width:8px;cursor:col-resize;z-index:2}th .rz:hover,th .rz.on{background:var(--acc);opacity:.5}body.resizing{cursor:col-resize;user-select:none}#log{max-height:32vh;overflow:auto;font-family:Consolas,"Courier New",monospace;font-size:12.5px;white-space:pre-wrap}
 .tabs{display:flex;gap:6px;margin:10px 0}.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .pager{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px}.chip{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--code);font-size:12px;margin:1px 2px}
 footer{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 6px}footer a{color:var(--acc)}
 </style></head><body>
 <div id="overlay">Отпустите HTML-файлы BOM</div>
 <div class="wrap">
-<header><div><h1>DipTrace HTML BOM Repair</h1><div class="sub">Исправление «PCB data is incorrect or corrupted» в интерактивном HTML BOM DipTrace · сборка 1.1.0 · работает локально, без интернета</div></div><button id="theme">Тёмная тема</button></header>
+<header><div><h1>DipTrace HTML BOM Repair</h1><div class="sub">Исправление «PCB data is incorrect or corrupted» в интерактивном HTML BOM DipTrace · сборка 1.2.0 · работает локально, без интернета</div></div><button id="theme">Тёмная тема</button></header>
 
 <div class="grid">
 <section class="panel"><h2>1. Файлы</h2>
@@ -53,9 +53,9 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 6px}foote
 <div id="summary" class="status" style="margin-top:10px">Выберите файл.</div>
 <div class="tabs"><button data-tab="fixes" class="on">Замены <span id="nFix"></span></button><button data-tab="comps">По компонентам <span id="nComp"></span></button><button data-tab="log">Журнал обработки</button></div>
 <div id="tab-fixes"><div class="row"><input type="search" id="flt" placeholder="Фильтр: RefDes, имя, поле, текст…" style="flex:1;min-width:200px"><select id="fType"><option value="">Все типы</option></select><select id="fWhere"><option value="">Плата и схема</option><option>плата</option><option>схема</option></select><select id="pageSize"><option>100</option><option selected>250</option><option>1000</option></select></div>
-<div class="scroll" style="margin-top:8px"><table><thead><tr><th>№</th><th>Где</th><th>RefDes</th><th>Поле</th><th>Тип</th><th>Позиция</th><th>Было (фрагмент JSON)</th><th>Стало</th></tr></thead><tbody id="fixBody"></tbody></table></div>
-<div class="pager"><button class="mini" id="prev">◀</button><span id="pinfo"></span><button class="mini" id="next">▶</button></div></div>
-<div id="tab-comps" hidden><div class="scroll"><table><thead><tr><th>Значение после исправления</th><th>Поле</th><th>Записей</th><th>RefDes</th></tr></thead><tbody id="compBody"></tbody></table></div>
+<div class="scroll" style="margin-top:8px"><table id="fixTable" class="fit"><thead><tr><th>№</th><th>Где</th><th>RefDes</th><th>Поле</th><th>Тип</th><th>Позиция</th><th>Было (фрагмент JSON)</th><th>Стало</th></tr></thead><tbody id="fixBody"></tbody></table></div>
+<div class="pager"><button class="mini" id="prev">◀</button><span id="pinfo"></span><button class="mini" id="next">▶</button><span style="flex:1"></span><label class="small"><input type="checkbox" id="wrapLong"> Переносить длинные значения</label><button class="mini" id="resetCols" title="Вернуть подбор ширины всех колонок по содержимому">Ширина по содержимому</button></div><p class="small" style="margin:4px 0 0">Ширина колонок подбирается по содержимому текущей страницы. Перетащите границу заголовка, чтобы изменить ширину; двойной клик по границе возвращает подбор по содержимому.</p></div>
+<div id="tab-comps" hidden><div class="scroll"><table id="compTable" class="fit"><thead><tr><th>Значение после исправления</th><th>Поле</th><th>Записей</th><th>RefDes</th></tr></thead><tbody id="compBody"></tbody></table></div>
 <p class="small">Чтобы ошибка не повторялась при следующем экспорте, уберите прямые кавычки из этих значений в DipTrace (например, замените на « » или ').</p></div>
 <div id="tab-log" hidden><div id="log" class="status"></div></div>
 </section></div>
@@ -65,6 +65,6 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 6px}foote
 <li>Известная причина — кавычка <code>"</code> в поле Name компонента: она экспортируется как <code>\\"</code> вместо <code>\"</code>, строка обрывается. Также исправляются неэкранированные кавычки, недопустимые escape-последовательности и управляющие символы. Кавычка считается концом строки, только если за ней следует <code>, : } ]</code>.</li>
 <li>Контроль: повторный <code>JSON.parse</code>, наличие <code>metadata</code>/<code>components</code>, обратная упаковка с побайтовым сравнением. В файле заменяются только байты блока Base64; всё остальное, включая кодировку, BOM и CRLF, остаётся байт в байт.</li>
 <li>Проверка кодировки: UTF-8 (с BOM и без), UTF-16 LE/BE, однобайтовые кодировки по meta charset; поиск символов замены U+FFFD, одиночных суррогатов и типичной «кракозябры» (UTF-8, прочитанный как Windows-1251/1252). Такие повреждения инструмент только сообщает — восстановить исходный текст из них нельзя.</li></ul></section>
-<footer>DipTrace HTML BOM Repair 1.1.0 · <a href="https://github.com/wadi-li/diptrace-html-bom-repair">исходный код на GitHub</a> · DipTrace — товарный знак Novarm Ltd.; проект не связан с производителем.</footer>
+<footer>DipTrace HTML BOM Repair 1.2.0 · <a href="https://github.com/wadi-li/diptrace-html-bom-repair">исходный код на GitHub</a> · DipTrace — товарный знак Novarm Ltd.; проект не связан с производителем.</footer>
 </div>
 <script>
