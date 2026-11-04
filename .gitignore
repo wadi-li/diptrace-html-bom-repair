@@ -1,0 +1,4 @@
+node_modules/
+*-fixed.html
+*-repair-log.csv
+*-pcbdata.json

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DipTrace HTML BOM Repair</title>
+<meta name="description" content="Исправление ошибки «PCB data is incorrect or corrupted» в интерактивном HTML BOM DipTrace. Работает локально, без интернета.">
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--tx:#1d2733;--mut:#5d6b7a;--bd:#d5dde6;--acc:#2a5d8f;--ok:#17703f;--warn:#9a5b06;--bad:#b42318;--code:#eef2f6;--hl:#fff1c2}
+body.dark{--bg:#161b22;--panel:#1f2630;--tx:#e3e9f0;--mut:#9fb0c2;--bd:#36414f;--acc:#6ea8e0;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff8a80;--code:#29323e;--hl:#5a4a12}
+*{box-sizing:border-box}html,body{background:var(--bg)}body{margin:0;font:15px/1.5 "Segoe UI",Tahoma,Arial,sans-serif;color:var(--tx)}
+.wrap{max-width:1280px;margin:0 auto;padding:20px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px}.sub{color:var(--mut);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin-top:14px}
+button,select,input[type=search]{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--panel);color:var(--tx)}
+button{cursor:pointer}button.primary{background:var(--acc);border-color:var(--acc);color:#fff}body.dark button.primary,body.dark .tabs button.on{color:#0d1620}td.nw{white-space:nowrap}button:disabled{opacity:.45;cursor:default}button.mini{padding:3px 9px;font-size:13px}
+.drop{border:2px dashed var(--bd);border-radius:10px;padding:22px;text-align:center;cursor:pointer;color:var(--mut)}
+.drop strong{color:var(--tx);font-size:16px}
+#overlay{display:none;position:fixed;inset:0;z-index:9;align-items:center;justify-content:center;font-size:24px;background:rgba(244,246,248,.93);border:4px dashed var(--acc);color:var(--acc)}
+body.dark #overlay{background:rgba(22,27,34,.93)}#overlay.over{display:flex}
+.status{background:var(--code);border-radius:8px;padding:10px 12px;white-space:pre-wrap;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opts label{display:block;margin:3px 0;cursor:pointer}
+.grid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:14px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.scroll{max-height:60vh;overflow:auto;border:1px solid var(--bd);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--bd);padding:5px 8px;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel);color:var(--mut);font-weight:600;z-index:1}
+tr.sel td{background:var(--code)}#files tr{cursor:pointer}
+code,.mono{font-family:Consolas,"Courier New",monospace;font-size:12.5px;word-break:break-all}mark{background:var(--hl);color:inherit;padding:0 1px;border-radius:2px}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}.small{font-size:13px;color:var(--mut)}
+progress{width:100%;height:10px}#log{max-height:32vh;overflow:auto;font-family:Consolas,"Courier New",monospace;font-size:12.5px;white-space:pre-wrap}
+.tabs{display:flex;gap:6px;margin:10px 0}.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pager{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px}.chip{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--code);font-size:12px;margin:1px 2px}
+footer{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 6px}footer a{color:var(--acc)}
+</style></head><body>
+<div id="overlay">Отпустите HTML-файлы BOM</div>
+<div class="wrap">
+<header><div><h1>DipTrace HTML BOM Repair</h1><div class="sub">Исправление «PCB data is incorrect or corrupted» в интерактивном HTML BOM DipTrace · сборка 1.1.0 · работает локально, без интернета</div></div><button id="theme">Тёмная тема</button></header>
+
+<div class="grid">
+<section class="panel"><h2>1. Файлы</h2>
+<div id="drop" class="drop" tabindex="0"><strong>Перетащите один или несколько .html BOM</strong><br>сюда или в любое место окна, или нажмите для выбора</div>
+<input id="file" type="file" accept=".html,.htm" multiple hidden>
+<div class="opts" style="margin-top:10px">
+<label><input type="checkbox" id="auto" checked> Сразу исправлять и автоматически скачивать готовый файл</label>
+<label><input type="checkbox" id="autolog"> Скачивать также журнал замен (.csv)</label>
+<strong class="small">Кавычки в исправляемых строках:</strong>
+<label><input type="radio" name="q" value="keep" checked> сохранить <code>"</code> (корректно экранировать)</label>
+<label><input type="radio" name="q" value="guill"> заменить на «ёлочки»</label></div>
+<p class="small">Файлы не покидают компьютер. Исходные файлы не изменяются. При пакетной обработке браузер может спросить разрешение на скачивание нескольких файлов.</p>
+<div class="scroll" style="max-height:34vh"><table id="files"><thead><tr><th>Файл</th><th>Статус</th></tr></thead><tbody><tr><td colspan="2" class="small">Файлы не выбраны.</td></tr></tbody></table></div>
+</section>
+
+<section class="panel"><h2>2. Результат</h2>
+<div class="row"><button id="run" class="primary" disabled>Исправить</button><button id="save" disabled>Скачать исправленный HTML</button><button id="json" disabled>JSON данных</button><button id="csv" disabled>Журнал .csv</button><button id="copy" disabled>Копировать журнал</button></div>
+<progress id="prog" value="0" max="1" style="margin-top:10px;display:none"></progress>
+<div id="summary" class="status" style="margin-top:10px">Выберите файл.</div>
+<div class="tabs"><button data-tab="fixes" class="on">Замены <span id="nFix"></span></button><button data-tab="comps">По компонентам <span id="nComp"></span></button><button data-tab="log">Журнал обработки</button></div>
+<div id="tab-fixes"><div class="row"><input type="search" id="flt" placeholder="Фильтр: RefDes, имя, поле, текст…" style="flex:1;min-width:200px"><select id="fType"><option value="">Все типы</option></select><select id="fWhere"><option value="">Плата и схема</option><option>плата</option><option>схема</option></select><select id="pageSize"><option>100</option><option selected>250</option><option>1000</option></select></div>
+<div class="scroll" style="margin-top:8px"><table><thead><tr><th>№</th><th>Где</th><th>RefDes</th><th>Поле</th><th>Тип</th><th>Позиция</th><th>Было (фрагмент JSON)</th><th>Стало</th></tr></thead><tbody id="fixBody"></tbody></table></div>
+<div class="pager"><button class="mini" id="prev">◀</button><span id="pinfo"></span><button class="mini" id="next">▶</button></div></div>
+<div id="tab-comps" hidden><div class="scroll"><table><thead><tr><th>Значение после исправления</th><th>Поле</th><th>Записей</th><th>RefDes</th></tr></thead><tbody id="compBody"></tbody></table></div>
+<p class="small">Чтобы ошибка не повторялась при следующем экспорте, уберите прямые кавычки из этих значений в DipTrace (например, замените на « » или ').</p></div>
+<div id="tab-log" hidden><div id="log" class="status"></div></div>
+</section></div>
+
+<section class="panel small"><strong>Как это работает</strong>
+<ul><li>DipTrace упаковывает данные платы и схемы в строку <code>var bin = "…"</code> (LZString + Base64). Если внутри JSON есть синтаксическая ошибка, страница показывает «PCB data is incorrect or corrupted».</li>
+<li>Известная причина — кавычка <code>"</code> в поле Name компонента: она экспортируется как <code>\\"</code> вместо <code>\"</code>, строка обрывается. Также исправляются неэкранированные кавычки, недопустимые escape-последовательности и управляющие символы. Кавычка считается концом строки, только если за ней следует <code>, : } ]</code>.</li>
+<li>Контроль: повторный <code>JSON.parse</code>, наличие <code>metadata</code>/<code>components</code>, обратная упаковка с побайтовым сравнением. В файле заменяются только байты блока Base64; всё остальное, включая кодировку, BOM и CRLF, остаётся байт в байт.</li>
+<li>Проверка кодировки: UTF-8 (с BOM и без), UTF-16 LE/BE, однобайтовые кодировки по meta charset; поиск символов замены U+FFFD, одиночных суррогатов и типичной «кракозябры» (UTF-8, прочитанный как Windows-1251/1252). Такие повреждения инструмент только сообщает — восстановить исходный текст из них нельзя.</li></ul></section>
+<footer>DipTrace HTML BOM Repair 1.1.0 · <a href="https://github.com/wadi-li/diptrace-html-bom-repair">исходный код на GitHub</a> · DipTrace — товарный знак Novarm Ltd.; проект не связан с производителем.</footer>
+</div>
+<script>

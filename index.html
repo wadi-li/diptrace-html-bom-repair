@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DipTrace HTML BOM Repair</title>
+<meta name="description" content="Исправление ошибки «PCB data is incorrect or corrupted» в интерактивном HTML BOM DipTrace. Работает локально, без интернета.">
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--tx:#1d2733;--mut:#5d6b7a;--bd:#d5dde6;--acc:#2a5d8f;--ok:#17703f;--warn:#9a5b06;--bad:#b42318;--code:#eef2f6;--hl:#fff1c2}
+body.dark{--bg:#161b22;--panel:#1f2630;--tx:#e3e9f0;--mut:#9fb0c2;--bd:#36414f;--acc:#6ea8e0;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff8a80;--code:#29323e;--hl:#5a4a12}
+*{box-sizing:border-box}html,body{background:var(--bg)}body{margin:0;font:15px/1.5 "Segoe UI",Tahoma,Arial,sans-serif;color:var(--tx)}
+.wrap{max-width:1280px;margin:0 auto;padding:20px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px}.sub{color:var(--mut);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin-top:14px}
+button,select,input[type=search]{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--panel);color:var(--tx)}
+button{cursor:pointer}button.primary{background:var(--acc);border-color:var(--acc);color:#fff}body.dark button.primary,body.dark .tabs button.on{color:#0d1620}td.nw{white-space:nowrap}button:disabled{opacity:.45;cursor:default}button.mini{padding:3px 9px;font-size:13px}
+.drop{border:2px dashed var(--bd);border-radius:10px;padding:22px;text-align:center;cursor:pointer;color:var(--mut)}
+.drop strong{color:var(--tx);font-size:16px}
+#overlay{display:none;position:fixed;inset:0;z-index:9;align-items:center;justify-content:center;font-size:24px;background:rgba(244,246,248,.93);border:4px dashed var(--acc);color:var(--acc)}
+body.dark #overlay{background:rgba(22,27,34,.93)}#overlay.over{display:flex}
+.status{background:var(--code);border-radius:8px;padding:10px 12px;white-space:pre-wrap;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.opts label{display:block;margin:3px 0;cursor:pointer}
+.grid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:14px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.scroll{max-height:60vh;overflow:auto;border:1px solid var(--bd);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--bd);padding:5px 8px;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel);color:var(--mut);font-weight:600;z-index:1}
+tr.sel td{background:var(--code)}#files tr{cursor:pointer}
+code,.mono{font-family:Consolas,"Courier New",monospace;font-size:12.5px;word-break:break-all}mark{background:var(--hl);color:inherit;padding:0 1px;border-radius:2px}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}.bad{color:var(--bad);font-weight:600}.small{font-size:13px;color:var(--mut)}
+progress{width:100%;height:10px}#log{max-height:32vh;overflow:auto;font-family:Consolas,"Courier New",monospace;font-size:12.5px;white-space:pre-wrap}
+.tabs{display:flex;gap:6px;margin:10px 0}.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pager{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px}.chip{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--code);font-size:12px;margin:1px 2px}
+footer{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 6px}footer a{color:var(--acc)}
+</style></head><body>
+<div id="overlay">Отпустите HTML-файлы BOM</div>
+<div class="wrap">
+<header><div><h1>DipTrace HTML BOM Repair</h1><div class="sub">Исправление «PCB data is incorrect or corrupted» в интерактивном HTML BOM DipTrace · сборка 1.1.0 · работает локально, без интернета</div></div><button id="theme">Тёмная тема</button></header>
+
+<div class="grid">
+<section class="panel"><h2>1. Файлы</h2>
+<div id="drop" class="drop" tabindex="0"><strong>Перетащите один или несколько .html BOM</strong><br>сюда или в любое место окна, или нажмите для выбора</div>
+<input id="file" type="file" accept=".html,.htm" multiple hidden>
+<div class="opts" style="margin-top:10px">
+<label><input type="checkbox" id="auto" checked> Сразу исправлять и автоматически скачивать готовый файл</label>
+<label><input type="checkbox" id="autolog"> Скачивать также журнал замен (.csv)</label>
+<strong class="small">Кавычки в исправляемых строках:</strong>
+<label><input type="radio" name="q" value="keep" checked> сохранить <code>"</code> (корректно экранировать)</label>
+<label><input type="radio" name="q" value="guill"> заменить на «ёлочки»</label></div>
+<p class="small">Файлы не покидают компьютер. Исходные файлы не изменяются. При пакетной обработке браузер может спросить разрешение на скачивание нескольких файлов.</p>
+<div class="scroll" style="max-height:34vh"><table id="files"><thead><tr><th>Файл</th><th>Статус</th></tr></thead><tbody><tr><td colspan="2" class="small">Файлы не выбраны.</td></tr></tbody></table></div>
+</section>
+
+<section class="panel"><h2>2. Результат</h2>
+<div class="row"><button id="run" class="primary" disabled>Исправить</button><button id="save" disabled>Скачать исправленный HTML</button><button id="json" disabled>JSON данных</button><button id="csv" disabled>Журнал .csv</button><button id="copy" disabled>Копировать журнал</button></div>
+<progress id="prog" value="0" max="1" style="margin-top:10px;display:none"></progress>
+<div id="summary" class="status" style="margin-top:10px">Выберите файл.</div>
+<div class="tabs"><button data-tab="fixes" class="on">Замены <span id="nFix"></span></button><button data-tab="comps">По компонентам <span id="nComp"></span></button><button data-tab="log">Журнал обработки</button></div>
+<div id="tab-fixes"><div class="row"><input type="search" id="flt" placeholder="Фильтр: RefDes, имя, поле, текст…" style="flex:1;min-width:200px"><select id="fType"><option value="">Все типы</option></select><select id="fWhere"><option value="">Плата и схема</option><option>плата</option><option>схема</option></select><select id="pageSize"><option>100</option><option selected>250</option><option>1000</option></select></div>
+<div class="scroll" style="margin-top:8px"><table><thead><tr><th>№</th><th>Где</th><th>RefDes</th><th>Поле</th><th>Тип</th><th>Позиция</th><th>Было (фрагмент JSON)</th><th>Стало</th></tr></thead><tbody id="fixBody"></tbody></table></div>
+<div class="pager"><button class="mini" id="prev">◀</button><span id="pinfo"></span><button class="mini" id="next">▶</button></div></div>
+<div id="tab-comps" hidden><div class="scroll"><table><thead><tr><th>Значение после исправления</th><th>Поле</th><th>Записей</th><th>RefDes</th></tr></thead><tbody id="compBody"></tbody></table></div>
+<p class="small">Чтобы ошибка не повторялась при следующем экспорте, уберите прямые кавычки из этих значений в DipTrace (например, замените на « » или ').</p></div>
+<div id="tab-log" hidden><div id="log" class="status"></div></div>
+</section></div>
+
+<section class="panel small"><strong>Как это работает</strong>
+<ul><li>DipTrace упаковывает данные платы и схемы в строку <code>var bin = "…"</code> (LZString + Base64). Если внутри JSON есть синтаксическая ошибка, страница показывает «PCB data is incorrect or corrupted».</li>
+<li>Известная причина — кавычка <code>"</code> в поле Name компонента: она экспортируется как <code>\\"</code> вместо <code>\"</code>, строка обрывается. Также исправляются неэкранированные кавычки, недопустимые escape-последовательности и управляющие символы. Кавычка считается концом строки, только если за ней следует <code>, : } ]</code>.</li>
+<li>Контроль: повторный <code>JSON.parse</code>, наличие <code>metadata</code>/<code>components</code>, обратная упаковка с побайтовым сравнением. В файле заменяются только байты блока Base64; всё остальное, включая кодировку, BOM и CRLF, остаётся байт в байт.</li>
+<li>Проверка кодировки: UTF-8 (с BOM и без), UTF-16 LE/BE, однобайтовые кодировки по meta charset; поиск символов замены U+FFFD, одиночных суррогатов и типичной «кракозябры» (UTF-8, прочитанный как Windows-1251/1252). Такие повреждения инструмент только сообщает — восстановить исходный текст из них нельзя.</li></ul></section>
+<footer>DipTrace HTML BOM Repair 1.1.0 · <a href="https://github.com/wadi-li/diptrace-html-bom-repair">исходный код на GitHub</a> · DipTrace — товарный знак Novarm Ltd.; проект не связан с производителем.</footer>
+</div>
+<script>
+// Copyright (c) 2013 Pieroxy <pieroxy@pieroxy.net>
+// This work is free. You can redistribute it and/or modify it
+// under the terms of the WTFPL, Version 2
+// For more information see LICENSE.txt or http://www.wtfpl.net/
+// For more information, the home page:
+// http://pieroxy.net/blog/pages/lz-string/testing.html
+// LZ-based compression algorithm, version 1.4.4
+var LZString = function () {
+	function o(o, r) {
+		if (!t[o]) {
+			t[o] = {};
+			for (var n = 0; n < o.length; n++) t[o][o.charAt(n)] = n
+		}
+		return t[o][r]
+	}
+	var r = String.fromCharCode,
+		n = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",
+		e = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",
+		t = {},
+		i = {
+			compressToBase64: function (o) {
+				if (null == o) return "";
+				var r = i._compress(o, 6, function (o) {
+					return n.charAt(o)
+				});
+				switch (r.length % 4) {
+					default:
+					case 0:
+						return r;
+					case 1:
+						return r + "===";
+					case 2:
+						return r + "==";
+					case 3:
+						return r + "="
+				}
+			},
+			decompressFromBase64: function (r) {
+				return null == r ? "" : "" == r ? null : i._decompress(r.length, 32, function (e) {
+					return o(n, r.charAt(e))
+				})
+			},
+			compressToUTF16: function (o) {
+				return null == o ? "" : i._compress(o, 15, function (o) {
+					return r(o + 32)
+				}) + " "
+			},
+			decompressFromUTF16: function (o) {
+				return null == o ? "" : "" == o ? null : i._decompress(o.length, 16384, function (r) {
+					return o.charCodeAt(r) - 32
+				})
+			},
+			compressToUint8Array: function (o) {
+				for (var r = i.compress(o), n = new Uint8Array(2 * r.length), e = 0, t = r.length; t > e; e++) {
+					var s = r.charCodeAt(e);
+					n[2 * e] = s >>> 8, n[2 * e + 1] = s % 256
+				}
+				return n
+			},
+			decompressFromUint8Array: function (o) {
+				if (null === o || void 0 === o) return i.decompress(o);
+				for (var n = new Array(o.length / 2), e = 0, t = n.length; t > e; e++) n[e] = 256 * o[2 * e] + o[2 * e + 1];
+				var s = [];
+				return n.forEach(function (o) {
+					s.push(r(o))
+				}), i.decompress(s.join(""))
+			},
+			compressToEncodedURIComponent: function (o) {
+				return null == o ? "" : i._compress(o, 6, function (o) {
+					return e.charAt(o)
+				})
+			},
+			decompressFromEncodedURIComponent: function (r) {
+				return null == r ? "" : "" == r ? null : (r = r.replace(/ /g, "+"), i._decompress(r.length, 32, function (n) {
+					return o(e, r.charAt(n))
+				}))
+			},
+			compress: function (o) {
+				return i._compress(o, 16, function (o) {
+					return r(o)
+				})
+			},
+			_compress: function (o, r, n) {
+				if (null == o) return "";
+				var e, t, i, s = {},
+					p = {},
+					u = "",
+					c = "",
+					a = "",
+					l = 2,
+					f = 3,
+					h = 2,
+					d = [],
+					m = 0,
+					v = 0;
+				for (i = 0; i < o.length; i += 1)
+					if (u = o.charAt(i), Object.prototype.hasOwnProperty.call(s, u) || (s[u] = f++, p[u] = !0), c = a + u, Object.prototype.hasOwnProperty.call(s, c)) a = c;
+					else {
+						if (Object.prototype.hasOwnProperty.call(p, a)) {
+							if (a.charCodeAt(0) < 256) {
+								for (e = 0; h > e; e++) m <<= 1, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++;
+								for (t = a.charCodeAt(0), e = 0; 8 > e; e++) m = m << 1 | 1 & t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t >>= 1
+							} else {
+								for (t = 1, e = 0; h > e; e++) m = m << 1 | t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t = 0;
+								for (t = a.charCodeAt(0), e = 0; 16 > e; e++) m = m << 1 | 1 & t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t >>= 1
+							}
+							l--, 0 == l && (l = Math.pow(2, h), h++), delete p[a]
+						} else
+							for (t = s[a], e = 0; h > e; e++) m = m << 1 | 1 & t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t >>= 1;
+						l--, 0 == l && (l = Math.pow(2, h), h++), s[c] = f++, a = String(u)
+					}
+				if ("" !== a) {
+					if (Object.prototype.hasOwnProperty.call(p, a)) {
+						if (a.charCodeAt(0) < 256) {
+							for (e = 0; h > e; e++) m <<= 1, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++;
+							for (t = a.charCodeAt(0), e = 0; 8 > e; e++) m = m << 1 | 1 & t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t >>= 1
+						} else {
+							for (t = 1, e = 0; h > e; e++) m = m << 1 | t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t = 0;
+							for (t = a.charCodeAt(0), e = 0; 16 > e; e++) m = m << 1 | 1 & t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t >>= 1
+						}
+						l--, 0 == l && (l = Math.pow(2, h), h++), delete p[a]
+					} else
+						for (t = s[a], e = 0; h > e; e++) m = m << 1 | 1 & t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t >>= 1;
+					l--, 0 == l && (l = Math.pow(2, h), h++)
+				}
+				for (t = 2, e = 0; h > e; e++) m = m << 1 | 1 & t, v == r - 1 ? (v = 0, d.push(n(m)), m = 0) : v++, t >>= 1;
+				for (; ;) {
+					if (m <<= 1, v == r - 1) {
+						d.push(n(m));
+						break
+					}
+					v++
+				}
+				return d.join("")
+			},
+			decompress: function (o) {
+				return null == o ? "" : "" == o ? null : i._decompress(o.length, 32768, function (r) {
+					return o.charCodeAt(r)
+				})
+			},
+			_decompress: function (o, n, e) {
+				var t, i, s, p, u, c, a, l, f = [],
+					h = 4,
+					d = 4,
+					m = 3,
+					v = "",
+					w = [],
+					A = {
+						val: e(0),
+						position: n,
+						index: 1
+					};
+				for (i = 0; 3 > i; i += 1) f[i] = i;
+				for (p = 0, c = Math.pow(2, 2), a = 1; a != c;) u = A.val & A.position, A.position >>= 1, 0 == A.position && (A.position = n, A.val = e(A.index++)), p |= (u > 0 ? 1 : 0) * a, a <<= 1;
+				switch (t = p) {
+					case 0:
+						for (p = 0, c = Math.pow(2, 8), a = 1; a != c;) u = A.val & A.position, A.position >>= 1, 0 == A.position && (A.position = n, A.val = e(A.index++)), p |= (u > 0 ? 1 : 0) * a, a <<= 1;
+						l = r(p);
+						break;
+					case 1:
+						for (p = 0, c = Math.pow(2, 16), a = 1; a != c;) u = A.val & A.position, A.position >>= 1, 0 == A.position && (A.position = n, A.val = e(A.index++)), p |= (u > 0 ? 1 : 0) * a, a <<= 1;
+						l = r(p);
+						break;
+					case 2:
+						return ""
+				}
+				for (f[3] = l, s = l, w.push(l); ;) {
+					if (A.index > o) return "";
+					for (p = 0, c = Math.pow(2, m), a = 1; a != c;) u = A.val & A.position, A.position >>= 1, 0 == A.position && (A.position = n, A.val = e(A.index++)), p |= (u > 0 ? 1 : 0) * a, a <<= 1;
+					switch (l = p) {
+						case 0:
+							for (p = 0, c = Math.pow(2, 8), a = 1; a != c;) u = A.val & A.position, A.position >>= 1, 0 == A.position && (A.position = n, A.val = e(A.index++)), p |= (u > 0 ? 1 : 0) * a, a <<= 1;
+							f[d++] = r(p), l = d - 1, h--;
+							break;
+						case 1:
+							for (p = 0, c = Math.pow(2, 16), a = 1; a != c;) u = A.val & A.position, A.position >>= 1, 0 == A.position && (A.position = n, A.val = e(A.index++)), p |= (u > 0 ? 1 : 0) * a, a <<= 1;
+							f[d++] = r(p), l = d - 1, h--;
+							break;
+						case 2:
+							return w.join("")
+					}
+					if (0 == h && (h = Math.pow(2, m), m++), f[l]) v = f[l];
+					else {
+						if (l !== d) return null;
+						v = s + s.charAt(0)
+					}
+					w.push(v), f[d++] = s + v.charAt(0), h--, s = v, 0 == h && (h = Math.pow(2, m), m++)
+				}
+			}
+		};
+	return i
+}();
+"function" == typeof define && define.amd ? define(function () {
+	return LZString
+}) : "undefined" != typeof module && null != module && (module.exports = LZString);
+
+/* ===== core: no DOM, testable in Node ===== */
+const BOMCORE=(()=>{
+const WS=' \t\r\n';
+const tick=()=>new Promise(r=>setTimeout(r,0));
+/* Tolerant repair of JSON string literals. q: 'keep' | 'guill'. onProgress(fraction) optional */
+async function repairJSON(t,q,onProgress){
+ const out=[],fixes=[],strings=[];let i=0,last=0;const n=t.length;let inStr=false,sStart=0,sOut=0,sFix=[],gOpen=true;
+ function legit(j){while(j<n&&WS.includes(t[j]))j++;if(j>=n)return true;const c=t[j];
+  if(c===':'||c==='}'||c===']')return true;
+  if(c===','){j++;while(j<n&&WS.includes(t[j]))j++;return j<n&&/["{\[\-0-9tfn]/.test(t[j])}return false}
+ const emb=()=>{if(q==='guill'){const g=gOpen?'\u00AB':'\u00BB';gOpen=!gOpen;return g}return '\\"'};
+ const fix=(type,from,to)=>{const f={pos:i,type,from,to,str:strings.length};fixes.push(f);sFix.push(f)};
+ while(i<n){
+  if(onProgress&&i-last>400000){last=i;onProgress(i/n);await tick()}
+  const ch=t[i];
+  if(!inStr){out.push(ch);if(ch==='"'){inStr=true;sStart=i;sOut=out.length;sFix=[];gOpen=true}i++;continue}
+  if(ch==='\\'){let k=0;while(t[i+k]==='\\')k++;const c=t[i+k];
+   if(c==='"'){
+    if(k%2===1){out.push(t.slice(i,i+k+1));i+=k+1;continue}
+    if(!legit(i+k+1)){const e=emb();fix('double-escaped-quote',t.slice(i,i+k+1),e);out.push(e);i+=k+1;continue}
+    out.push(t.slice(i,i+k));i+=k;continue}
+   if(k%2===1&&!/["\\\/bfnrtu]/.test(c||'')){fix('bad-escape',t.slice(i,i+k+1),t.slice(i,i+k)+'\\\\'+(c||''));out.push(t.slice(i,i+k)+'\\');i+=k;continue}
+   if(k%2===1&&c==='u'&&!/^[0-9a-fA-F]{4}$/.test(t.slice(i+k+1,i+k+5))){fix('bad-unicode-escape',t.slice(i,i+k+5),t.slice(i,i+k)+'\\\\u');out.push(t.slice(i,i+k)+'\\');i+=k;continue}
+   out.push(t.slice(i,i+k));i+=k;if(k%2===1){out.push(t[i]);i++}continue}
+  if(ch==='"'){
+   if(legit(i+1)){out.push('"');inStr=false;if(sFix.length)strings.push({start:sStart,end:i+1,raw:t.slice(sStart,i+1),fixed:out.slice(sOut-1).join(''),fixes:sFix.length});i++;continue}
+   const e=emb();fix('bare-quote','"',e);out.push(e);i++;continue}
+  const cc=ch.charCodeAt(0);
+  if(cc<0x20){const e={10:'\\n',13:'\\r',9:'\\t'}[cc]||'\\u'+cc.toString(16).padStart(4,'0');fix('control-char','U+'+cc.toString(16).toUpperCase().padStart(4,'0'),e);out.push(e);i++;continue}
+  out.push(ch);i++}
+ if(onProgress)onProgress(1);
+ return {text:out.join(''),fixes,strings,unclosed:inStr}}
+
+/* Context of a position: key, refdes of the enclosing object, plate/schematic */
+function context(t,pos){
+ const seg=t.slice(Math.max(0,pos-300),pos);const km=seg.match(/"([A-Za-z_]\w*)"\s*:\s*\[?\s*"?[^"]*$/);const key=km?km[1]:'';
+ const from=Math.max(0,pos-8000);const back=t.slice(from,pos);const all=[...back.matchAll(/"refdes"\s*:\s*"((?:[^"\\]|\\.){0,60})"/g)];let refdes='';
+ if(all.length){const m=all[all.length-1];let d=0,s=false,ok=true;
+  for(let j=from+m.index;j<pos;j++){const c=t[j];if(s){if(c==='\\')j++;else if(c==='"')s=false;continue}
+   if(c==='"')s=true;else if(c==='{'||c==='[')d++;else if(c==='}'||c===']'){d--;if(d<0){ok=false;break}}}
+  if(ok){try{refdes=JSON.parse('"'+m[1]+'"')}catch(e){refdes=m[1]}}}
+ const ps=t.lastIndexOf('"schematic"',pos),pc=t.lastIndexOf('"components"',pos);
+ return {key,refdes,where:ps>pc?'схема':'плата'}}
+
+/* Encoding detection on raw bytes */
+function detectEncoding(b){
+ if(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF)return{enc:'utf-8',bom:3,label:'UTF-8 с BOM'};
+ if(b[0]===0xFF&&b[1]===0xFE)return{enc:'utf-16le',bom:2,label:'UTF-16 LE с BOM'};
+ if(b[0]===0xFE&&b[1]===0xFF)return{enc:'utf-16be',bom:2,label:'UTF-16 BE с BOM'};
+ try{new TextDecoder('utf-8',{fatal:true}).decode(b);return{enc:'utf-8',bom:0,label:'UTF-8 без BOM'}}catch(e){}
+ const head=new TextDecoder('latin1').decode(b.subarray(0,4096));const m=head.match(/charset\s*=\s*["']?([\w-]+)/i);
+ const cs=m?m[1].toLowerCase():'windows-1251';let enc=cs;try{new TextDecoder(enc)}catch(e){enc='windows-1251'}
+ return{enc,bom:0,label:enc+' (не UTF-8'+(m?', из meta charset':', предположение')+')',legacy:true}}
+function asciiBytes(s,enc){const n=s.length;if(enc==='utf-16le'||enc==='utf-16be'){const u=new Uint8Array(n*2);for(let i=0;i<n;i++){const c=s.charCodeAt(i);if(enc==='utf-16le')u[2*i]=c;else u[2*i+1]=c}return u}
+ const u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=s.charCodeAt(i);return u}
+function findBytes(h,nd,from){outer:for(let i=from||0;i<=h.length-nd.length;i++){if(h[i]!==nd[0])continue;for(let j=1;j<nd.length;j++)if(h[i+j]!==nd[j])continue outer;return i}return -1}
+/* Text checks for encoding issues */
+function textIssues(s){const r={fffd:0,lone:0,mojibake:0};
+ for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c===0xFFFD)r.fffd++;else if(c>=0xD800&&c<=0xDBFF){const d=s.charCodeAt(i+1);if(d>=0xDC00&&d<=0xDFFF)i++;else r.lone++}else if(c>=0xDC00&&c<=0xDFFF)r.lone++}
+ r.mojibake=(s.match(/[\u00D0\u00D1][\u0080-\u00BF]/g)||[]).length; // UTF-8 read as Latin-1/1252
+ r.mojibake+= (s.match(/[РС][\u0400-\u045F\u2018-\u203A\u00A0-\u00BF]/g)||[]).filter(x=>/Р[ЃЉЊЋЌЎЏђѓ‚„†‡€‰љ‹њќћџ°µ¶·]|С[ЃЉЊЋЌЎЏђѓ‚„†‡€‰љ‹њќћџ°µ¶·]/.test(x)).length; // UTF-8 read as cp1251
+ return r}
+const TYPES={'double-escaped-quote':'Лишняя \\ перед кавычкой','bare-quote':'Неэкранированная кавычка','bad-escape':'Недопустимая escape-последовательность','bad-unicode-escape':'Неполная \\u-последовательность','control-char':'Управляющий символ в строке'};
+return {repairJSON,context,detectEncoding,asciiBytes,findBytes,textIssues,TYPES}})();
+if(typeof module!=='undefined')module.exports=BOMCORE;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>Number(n).toLocaleString('ru-RU');
+const C=BOMCORE;const jobs=[];let cur=null,page=0,busy=false;
+/* theme & prefs */
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const setTheme=d=>{document.body.classList.toggle('dark',d);$('theme').textContent=d?'Светлая тема':'Тёмная тема';store('bomRepairTheme',d?'dark':'light')};
+setTheme(store('bomRepairTheme')==='dark');$('theme').onclick=()=>setTheme(!document.body.classList.contains('dark'));
+for(const id of['auto','autolog']){const v=store('bomRepair_'+id);if(v!==null)$(id).checked=v==='1';$(id).onchange=()=>store('bomRepair_'+id,$(id).checked?'1':'0')}
+for(const[k,v]of Object.entries(C.TYPES))$('fType').insertAdjacentHTML('beforeend','<option value="'+k+'">'+esc(v)+'</option>');
+/* files */
+$('drop').onclick=()=>$('file').click();$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+$('file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+let dd=0;const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();dd++;$('overlay').classList.add('over')});
+addEventListener('dragover',e=>{if(hasFiles(e)){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+addEventListener('dragleave',e=>{if(!hasFiles(e))return;dd=Math.max(0,dd-1);if(!dd)$('overlay').classList.remove('over')});
+addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();dd=0;$('overlay').classList.remove('over');addFiles([...e.dataTransfer.files].filter(f=>/\.html?$/i.test(f.name)))});
+function log(j,msg,cls){const t=new Date().toLocaleTimeString('ru-RU');j.log.push({t,msg,cls});if(j===cur)renderLog()}
+function addFiles(fs){if(!fs.length)return;for(const f of fs){const j={file:f,name:f.name,status:'в очереди',st:'',log:[],fixes:[],strings:[],blocks:[]};jobs.push(j)}renderFiles();if(!cur)select(jobs[jobs.length-fs.length]);queue()}
+async function queue(){if(busy)return;busy=true;try{for(const j of jobs){if(j.state)continue;j.state='analyzing';await analyze(j);if($('auto').checked&&j.needsFix){await repair(j);if(j.out)autoDownload(j)}renderFiles()}}finally{busy=false}}
+function renderFiles(){$('files').tBodies[0].innerHTML=jobs.map((j,i)=>'<tr data-i="'+i+'" class="'+(j===cur?'sel':'')+'"><td>'+esc(j.name)+'<br><span class="small">'+fmt(j.file.size)+' байт'+(j.encLabel?' · '+esc(j.encLabel):'')+'</span></td><td class="'+j.st+'">'+esc(j.status)+'</td></tr>').join('')||'<tr><td colspan="2" class="small">Файлы не выбраны.</td></tr>';
+ [...$('files').tBodies[0].rows].forEach(r=>r.onclick=()=>select(jobs[+r.dataset.i]))}
+function select(j){cur=j;page=0;renderFiles();renderAll()}
+/* analysis */
+async function analyze(j){
+ j.status='анализ…';renderFiles();log(j,'Открыт файл '+j.name+' ('+fmt(j.file.size)+' байт)');
+ const bytes=new Uint8Array(await j.file.arrayBuffer());j.bytes=bytes;
+ const E=C.detectEncoding(bytes);j.enc=E;j.encLabel=E.label;log(j,'Кодировка: '+E.label,E.legacy?'warn':'');
+ let text;try{text=new TextDecoder(E.enc,{fatal:!E.legacy}).decode(bytes.subarray(E.bom))}catch(e){text=new TextDecoder(E.enc).decode(bytes.subarray(E.bom));log(j,'Ошибка декодирования '+E.enc+' — часть символов заменена на U+FFFD','warn')}
+ const meta=(text.slice(0,4096).match(/<meta[^>]+charset\s*=\s*["']?([\w-]+)/i)||[])[1];
+ if(meta){const m=meta.toLowerCase().replace('utf8','utf-8');const e=E.enc.replace(/^utf-16(le|be)$/,'utf-16');const same=m===e||(m==='utf-8'&&E.enc==='utf-8');const ascii=!/[^\x00-\x7F]/.test(text);log(j,'meta charset: '+meta+(same?' — совпадает':' — не совпадает с фактической кодировкой '+E.enc+(E.bom?' (BOM имеет приоритет — браузер прочитает правильно)':ascii?' (HTML содержит только ASCII — на отображение не влияет)':'; браузер может показать текст неверно')),same||ascii||E.bom?'':'warn')}
+ else log(j,'meta charset не указан — браузер определит кодировку сам'+(E.bom?' по BOM':'; без BOM возможны ошибки отображения кириллицы'),E.bom?'':'warn');
+ const crlf=(text.match(/\r\n/g)||[]).length,lf=(text.match(/\n/g)||[]).length-crlf;log(j,'Переводы строк: CRLF — '+fmt(crlf)+', LF — '+fmt(lf)+' (не изменяются)');
+ if(!/DipTrace_BOM_|DipTrace BOM/.test(text))log(j,'Файл не похож на HTML BOM DipTrace — проверка продолжается','warn');
+ const re=/(var\s+([A-Za-z_$][\w$]*)\s*=\s*")([A-Za-z0-9+\/=]{200,})(")/g;let m;j.blocks=[];
+ while((m=re.exec(text)))j.blocks.push({name:m[2],prefix:m[1],b64:m[3]});
+ if(!j.blocks.length){j.status='данные не найдены';j.st='bad';log(j,'Блок var … = "Base64" не найден — это не интерактивный BOM DipTrace или файл обрезан','bad');renderAll();return}
+ for(const b of j.blocks){b.text=LZString.decompressFromBase64(b.b64);
+  if(b.text==null||b.text===''){b.err='распаковка не удалась';log(j,b.name+': распаковка LZString не удалась — данные обрезаны или повреждены, нужен повторный экспорт','bad');continue}
+  log(j,b.name+': Base64 '+fmt(b.b64.length)+' симв. → JSON '+fmt(b.text.length)+' симв.');
+  const ti=C.textIssues(b.text);
+  if(ti.fffd)log(j,b.name+': символов замены U+FFFD — '+ti.fffd+'. Текст был повреждён ещё при экспорте; восстановить исходные символы нельзя','warn');
+  if(ti.lone)log(j,b.name+': одиночных суррогатов UTF-16 — '+ti.lone,'warn');
+  if(ti.mojibake>=3)log(j,b.name+': найдено '+ti.mojibake+' признаков «кракозябры» (UTF-8, прочитанный как Windows-1251/1252)','warn');
+  if(!ti.fffd&&!ti.lone&&ti.mojibake<3)log(j,b.name+': проблем с кодировкой в данных не найдено','ok');
+  try{b.obj=JSON.parse(b.text);log(j,b.name+': JSON корректен','ok')}catch(e){b.err=e.message;log(j,b.name+': ошибка JSON — '+e.message,'bad')}}
+ const md=j.blocks.find(b=>b.obj&&b.obj.metadata);if(md)log(j,'Плата: '+md.obj.metadata.board_name+'; вариант: '+md.obj.metadata.variant);
+ j.text=text;j.needsFix=j.blocks.some(b=>b.err&&b.text);
+ if(j.blocks.some(b=>b.err&&!b.text)){j.status='данные повреждены';j.st='bad'}
+ else if(j.needsFix){j.status='найдена ошибка';j.st='warn'}else{j.status='ошибок нет';j.st='ok'}
+ renderAll()}
+/* repair */
+async function repair(j){
+ const q=document.querySelector('input[name=q]:checked').value;j.fixes=[];j.strings=[];j.out=null;j.repairedText=null;
+ j.status='исправление…';renderFiles();$('prog').style.display=j===cur?'':'none';
+ const parts=[];let pos=0;const enc=j.enc.enc;let fatal=false;
+ for(const b of j.blocks){
+  if(!b.text){fatal=true;continue}
+  if(!b.err&&q==='keep'){log(j,b.name+': ошибок нет, блок не изменён');continue}
+  const r=await C.repairJSON(b.text,q,f=>{if(j===cur)$('prog').value=f});
+  if(!r.fixes.length){log(j,b.name+': изменений не требуется');continue}
+  let obj;try{obj=JSON.parse(r.text)}catch(e){log(j,b.name+': после исправления JSON всё ещё некорректен — '+e.message,'bad');fatal=true;continue}
+  if(b.name==='bin'&&!(obj.metadata&&Array.isArray(obj.components))){log(j,'bin: нет разделов metadata/components','bad');fatal=true;continue}
+  const nb=LZString.compressToBase64(r.text);
+  if(LZString.decompressFromBase64(nb)!==r.text){log(j,b.name+': контроль обратной упаковки не пройден','bad');fatal=true;continue}
+  /* byte-level splice: locate prefix+b64 in raw bytes */
+  const needle=C.asciiBytes(b.prefix+b.b64.slice(0,64),enc);const at=C.findBytes(j.bytes,needle,pos);
+  const unit=enc.startsWith('utf-16')?2:1;
+  if(at<0){log(j,b.name+': не удалось найти блок в байтах файла','bad');fatal=true;continue}
+  const s=at+b.prefix.length*unit,e=s+b.b64.length*unit;
+  parts.push(j.bytes.subarray(pos,s),C.asciiBytes(nb,enc));pos=e;
+  for(const f of r.fixes){const st=r.strings[f.str];const c=C.context(b.text,st?st.start+1:f.pos);let val='';try{val=JSON.parse(st.fixed)}catch(x){val=st?st.fixed:''}
+   j.fixes.push({n:j.fixes.length+1,blk:b.name,...c,type:f.type,pos:f.pos,from:f.from,to:f.to,raw:st?st.raw:'',val,ctx:b.text.slice(Math.max(0,f.pos-28),f.pos),ctxA:b.text.slice(f.pos+f.from.length,f.pos+f.from.length+28)})}
+  for(const st of r.strings){let val;try{val=JSON.parse(st.fixed)}catch(x){val=st.fixed}j.strings.push({...C.context(b.text,st.start),raw:st.raw,val,n:st.fixes})}
+  if(b.name==='bin')j.repairedText=r.text;
+  log(j,b.name+': исправлено мест — '+r.fixes.length+' в '+r.strings.length+' строках; JSON.parse и обратная упаковка пройдены'+(obj.components?'; компонентов: '+obj.components.length:''),'ok');
+  for(const f of j.fixes.filter(x=>x.blk===b.name))log(j,'  #'+f.n+' ['+f.where+(f.refdes?' '+f.refdes:'')+(f.key?' .'+f.key:'')+'] поз. '+fmt(f.pos)+': '+C.TYPES[f.type]+': '+f.from+' → '+f.to+'  ⇒  '+f.val)}
+ $('prog').style.display='none';
+ if(fatal){j.status='не исправлено';j.st='bad';log(j,'Исправление не завершено — файл не сформирован','bad');renderAll();return}
+ if(!j.fixes.length){j.status='исправлять нечего';j.st='ok';renderAll();return}
+ parts.push(j.bytes.subarray(pos));j.out=new Blob(parts,{type:'text/html'});
+ const changed=j.out.size-j.bytes.length;
+ log(j,'Сформирован файл '+outName(j)+': '+fmt(j.out.size)+' байт ('+(changed>=0?'+':'')+fmt(changed)+'); вне блока данных байты не изменены, кодировка '+j.enc.label+' сохранена','ok');
+ j.status='исправлено: '+j.fixes.length;j.st='ok';renderAll()}
+const base=j=>j.name.replace(/\.[^.]+$/,'');const outName=j=>base(j)+'-fixed.html';
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
+function autoDownload(j){download(j.out,outName(j));log(j,'Файл '+outName(j)+' отправлен на скачивание автоматически','ok');if($('autolog').checked)setTimeout(()=>download(csvBlob(j),base(j)+'-repair-log.csv'),400)}
+/* CSV ; UTF-8 BOM */
+const cq=v=>{v=String(v??'');return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csvBlob(j){const h=['№','Блок','Где','RefDes','Поле','Тип','Позиция','Было','Стало','Строка до','Значение после'];
+ const rows=j.fixes.map(f=>[f.n,f.blk,f.where,f.refdes,f.key,C.TYPES[f.type],f.pos,f.from,f.to,f.raw,f.val]);
+ return new Blob(['\uFEFF'+[h,...rows].map(r=>r.map(cq).join(';')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'})}
+function logText(j){return j.log.map(l=>'['+l.t+'] '+l.msg).join('\n')}
+/* rendering */
+function renderAll(){const j=cur;const has=j&&j.out;
+ $('run').disabled=!(j&&j.needsFix)||busy;$('run').textContent=j&&j.out?'Исправить заново':'Исправить';$('save').disabled=$('csv').disabled=!has;$('json').disabled=!(j&&(j.repairedText||j.blocks.some(b=>b.obj)));$('copy').disabled=!j;
+ if(!j){$('summary').textContent='Выберите файл.';return}
+ const b=j.blocks;let s='<strong>'+esc(j.name)+'</strong> — <span class="'+j.st+'">'+esc(j.status)+'</span>';
+ if(j.encLabel)s+='\nКодировка: '+esc(j.encLabel);
+ if(b.length)s+='\nБлоки: '+b.map(x=>esc(x.name)+' ('+(x.err?(j.out?'<span class="ok">исправлен</span>, исходная ошибка: ':'<span class="bad">ошибка</span>: ')+esc(x.err):'<span class="ok">ok</span>')+')').join(', ');
+ if(j.fixes.length){const comps=new Set(j.fixes.map(f=>f.refdes).filter(Boolean));s+='\nИсправлено мест: '+j.fixes.length+' в '+j.strings.length+' строках; компонентов: '+comps.size}
+ if(j.needsFix&&!j.out)s+='\nНажмите «Исправить»'+($('auto').checked?' или дождитесь автоматической обработки':'')+'.';
+ $('summary').innerHTML=s;$('nFix').textContent=j.fixes.length?'('+j.fixes.length+')':'';renderFixes();renderComps();renderLog()}
+function filtered(){const j=cur;if(!j)return[];const q=$('flt').value.trim().toLowerCase(),t=$('fType').value,w=$('fWhere').value;
+ return j.fixes.filter(f=>(!t||f.type===t)&&(!w||f.where===w)&&(!q||[f.refdes,f.key,f.val,f.raw,f.blk].join(' ').toLowerCase().includes(q)))}
+function hl(s,q){s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(esc(q).toLowerCase());return i<0?s:s.slice(0,i)+'<mark>'+s.slice(i,i+esc(q).length)+'</mark>'+s.slice(i+esc(q).length)}
+function renderFixes(){const L=filtered(),ps=+$('pageSize').value,pages=Math.max(1,Math.ceil(L.length/ps));page=Math.min(page,pages-1);const q=$('flt').value.trim();
+ $('fixBody').innerHTML=L.slice(page*ps,page*ps+ps).map(f=>'<tr><td>'+f.n+'</td><td>'+f.where+'</td><td>'+hl(f.refdes||'—',q)+'</td><td>'+hl(f.key||'—',q)+'</td><td>'+esc(C.TYPES[f.type])+'</td><td class="mono nw">'+fmt(f.pos)+'</td><td class="mono">…'+esc(f.ctx)+'<mark>'+esc(f.from)+'</mark>'+esc(f.ctxA)+'…</td><td class="mono">'+hl(f.val,q)+'</td></tr>').join('')||'<tr><td colspan="8" class="small">'+(cur&&cur.fixes.length?'Нет совпадений с фильтром.':'Замен нет.')+'</td></tr>';
+ $('pinfo').textContent=L.length?('стр. '+(page+1)+' из '+pages+' · показано '+Math.min(ps,L.length-page*ps)+' из '+L.length):'';$('prev').disabled=page<=0;$('next').disabled=page>=pages-1}
+function renderComps(){const j=cur;const g=new Map();if(j)for(const s of j.strings){const k=s.key+'\u0000'+s.val;const e=g.get(k)||{key:s.key,val:s.val,n:0,refs:new Set()};e.n++;if(s.refdes)e.refs.add(s.refdes+(s.where==='схема'?' (сх.)':''));g.set(k,e)}
+ $('nComp').textContent=g.size?'('+g.size+')':'';
+ $('compBody').innerHTML=[...g.values()].sort((a,b)=>b.n-a.n).map(e=>'<tr><td class="mono">'+esc(e.val)+'</td><td>'+esc(e.key||'—')+'</td><td>'+e.n+'</td><td>'+[...e.refs].map(r=>'<span class="chip">'+esc(r)+'</span>').join('')+'</td></tr>').join('')||'<tr><td colspan="4" class="small">Нет данных.</td></tr>'}
+function renderLog(){$('log').innerHTML=cur?cur.log.map(l=>'<span class="small">['+l.t+']</span> <span class="'+(l.cls||'')+'">'+esc(l.msg)+'</span>').join('\n'):'';const el=$('log');el.scrollTop=el.scrollHeight}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));for(const t of['fixes','comps','log'])$('tab-'+t).hidden=t!==b.dataset.tab});
+let ft;$('flt').oninput=()=>{clearTimeout(ft);ft=setTimeout(()=>{page=0;renderFixes()},150)};$('fType').onchange=$('fWhere').onchange=$('pageSize').onchange=()=>{page=0;renderFixes()};
+$('prev').onclick=()=>{page--;renderFixes()};$('next').onclick=()=>{page++;renderFixes()};
+$('run').onclick=async()=>{if(!cur||busy)return;busy=true;try{await repair(cur);if(cur.out&&$('auto').checked)autoDownload(cur)}finally{busy=false;renderAll()}};
+$('save').onclick=()=>cur&&cur.out&&download(cur.out,outName(cur));
+$('csv').onclick=()=>cur&&download(csvBlob(cur),base(cur)+'-repair-log.csv');
+$('json').onclick=()=>{if(!cur)return;const t=cur.repairedText||(cur.blocks.find(b=>b.obj)||{}).text;if(t)download(new Blob([JSON.stringify(JSON.parse(t),null,1)],{type:'application/json;charset=utf-8'}),base(cur)+'-pcbdata.json')};
+$('copy').onclick=async()=>{if(!cur)return;const t=logText(cur)+(cur.fixes.length?'\n\n'+cur.fixes.map(f=>'#'+f.n+'\t'+f.where+'\t'+(f.refdes||'')+'\t'+(f.key||'')+'\t'+C.TYPES[f.type]+'\t'+f.pos+'\t'+f.from+' → '+f.to+'\t'+f.val).join('\n'):'');
+ try{await navigator.clipboard.writeText(t);$('copy').textContent='Скопировано'}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();$('copy').textContent='Скопировано'}setTimeout(()=>$('copy').textContent='Копировать журнал',1500)};
+renderAll();
+</script></body></html>
