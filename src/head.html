@@ -28,7 +28,24 @@ progress{width:100%;height:10px}table.fit{width:max-content;min-width:100%}table
 .tabs{display:flex;gap:6px;margin:10px 0}.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .pager{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px}.chip{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--code);font-size:12px;margin:1px 2px}
 footer{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 6px}footer a{color:var(--acc)}
-</style></head><body>
+</style>
+<style id="wadi-support-style">
+.wadi-support,.wadi-support *{box-sizing:border-box}
+.wadi-support{--wd-card:#fff;--wd-ink:#13273b;--wd-line:#cdd9df;--wd-accent:#126765;flex:none;width:min(calc(100% - 1.5rem),72rem);margin:clamp(1.5rem,5vw,3rem) auto;padding:clamp(1rem,3vw,2rem);background:var(--wd-card);color:var(--wd-ink);border:1px solid var(--wd-line);border-radius:.875rem;font:1rem/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:start;overflow-wrap:anywhere;clear:both}
+:is([data-theme="dark"],[data-mode="dark"],[data-bs-theme="dark"],.dark,.theme-dark,.dark-mode) .wadi-support{--wd-card:#1c3041;--wd-ink:#eef7fa;--wd-line:#4a6374;--wd-accent:#98ded3}
+.wadi-support h2,.wadi-support h3{margin:0 0 .65rem;color:inherit;font:700 1.5rem/1.2 system-ui,sans-serif}
+.wadi-support h3{font-size:1.0625rem}
+.wadi-support p{margin:0 0 .65rem;color:inherit;font:inherit}
+.wadi-support p:last-child{margin-bottom:0}
+.wadi-support-grid{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr);gap:clamp(1rem,3vw,2rem);align-items:start}
+.wadi-support-bank{padding:1rem;border:1px solid var(--wd-line);border-radius:.625rem;text-align:center}
+.wadi-support-bank img{display:block;width:min(100%,240px);max-width:100%;height:auto;margin:0 auto .65rem;background:#fff}
+.wadi-support a{display:inline-block;padding:.35rem;color:var(--wd-accent);font-weight:650;text-decoration:underline;text-underline-offset:.15em}
+.wadi-support a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:680px){.wadi-support-grid{grid-template-columns:minmax(0,1fr)}}
+@media print{.wadi-support{display:none!important}}
+</style>
+</head><body>
 <div id="overlay">Отпустите HTML-файлы BOM</div>
 <div class="wrap">
 <header><div><h1>DipTrace HTML BOM Repair</h1><div class="sub">Исправление «PCB data is incorrect or corrupted» в интерактивном HTML BOM DipTrace · сборка 1.2.0 · работает локально, без интернета</div></div><button id="theme">Тёмная тема</button></header>

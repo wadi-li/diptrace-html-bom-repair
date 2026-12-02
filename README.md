@@ -78,3 +78,25 @@ DipTrace — товарный знак Novarm Ltd. Проект не связа�
 ---
 
 **English.** Offline single-file tool that repairs DipTrace interactive HTML BOM files showing "PCB data is incorrect or corrupted". The cause is a double-escaped quote (`\\"`) in component names inside the embedded LZString/Base64 JSON. The tool fixes the JSON, re-packs it, verifies the result and changes only the data block bytes.
+
+<!-- wadi-donate -->
+## Поддержать разработку
+
+Все программные продукты, инженерные калькуляторы и утилиты предоставляются бесплатно. Если проект оказался полезен, вы можете поддержать его дальнейшее развитие добровольным взносом.
+
+**Поддержать через Т-Банк**
+
+<a href=".github/donate-qr.png"><img src=".github/donate-qr.png" alt="QR-код для поддержки разработки через Т-Банк" width="220"></a>
+
+Отсканируйте этот QR-код в вашем банковском приложении. [Открыть QR-код](.github/donate-qr.png).
+
+100 ₽ · 300 ₽ · 500 ₽ · 1000 ₽ · Любая сумма
+
+Добровольно · Безвозмездно · Без обязательств
+
+Средства направляются на развитие проектов, разработку новых инструментов, тестирование, поддержку и обновление программного обеспечения.
+
+Перечисление средств не является оплатой товаров, работ, услуг или программных лицензий и не предусматривает встречных обязательств.
+
+**Спасибо за поддержку!**
+<!-- /wadi-donate -->
